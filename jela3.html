@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JELA Analytics - SK Tasek Utara</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #2c3e50; --secondary: #34495e; --accent: #3498db;
+            --preA1: #e74c3c; --a1: #f1c40f; --a2: #2ecc71; --b1: #9b59b6;
+        }
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f0f2f5; margin: 0; padding: 20px; color: #333; }
+        
+        /* Header Restructured */
+        .header { background: linear-gradient(135deg, var(--primary), var(--accent)); color: white; padding: 30px; border-radius: 12px; text-align: center; margin-bottom: 25px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .header h1 { margin: 0; font-size: 2.2rem; letter-spacing: 2px; text-transform: uppercase; }
+        .header .school-name { font-size: 1.6rem; font-weight: 300; margin-top: 5px; opacity: 0.95; border-top: 1px solid rgba(255,255,255,0.3); display: inline-block; padding-top: 5px; }
+        .header p { margin: 15px 0 0; opacity: 0.8; font-size: 0.9rem; font-style: italic; }
+        
+        /* Filters */
+        .filters-container { 
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); 
+            gap: 15px; background: white; padding: 20px; border-radius: 12px; 
+            margin-bottom: 25px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .filter-group { display: flex; flex-direction: column; gap: 5px; }
+        .filter-group label { font-size: 0.8rem; font-weight: bold; color: var(--secondary); }
+        select { padding: 8px; border-radius: 6px; border: 1px solid #ddd; background: #fafafa; }
+
+        /* Stats Cards */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 25px; }
+        .stat-card { background: white; padding: 20px; border-radius: 12px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.05); border-bottom: 4px solid #ddd; }
+        .stat-card.critical { border-bottom-color: var(--preA1); cursor: pointer; transition: all 0.3s ease; background: #fff5f5; }
+        .stat-card.critical:hover { transform: scale(1.03); box-shadow: 0 10px 15px rgba(231, 76, 60, 0.2); }
+        .stat-card h3 { margin: 0; color: #7f8c8d; font-size: 0.8rem; text-transform: uppercase; }
+        .stat-card p { margin: 10px 0 0; font-size: 1.8rem; font-weight: bold; color: var(--primary); }
+        .click-hint { font-size: 0.7rem; color: var(--preA1); display: block; margin-top: 5px; font-weight: bold; }
+
+        /* Layout */
+        .main-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
+        .chart-box { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .full-width { grid-column: span 2; }
+        
+        /* Table */
+        .table-wrap { overflow-x: auto; border-radius: 12px; max-height: 400px; border: 1px solid #eee; }
+        table { width: 100%; border-collapse: collapse; background: white; }
+        th { background: var(--primary); color: white; padding: 12px; text-align: left; font-size: 0.85rem; position: sticky; top: 0; }
+        td { padding: 10px; border-bottom: 1px solid #eee; font-size: 0.85rem; }
+        .badge { padding: 4px 8px; border-radius: 4px; color: white; font-weight: bold; font-size: 0.7rem; }
+        .bg-prea1 { background: var(--preA1); }
+        .bg-a1 { background: var(--a1); color: #333; }
+        .bg-a2 { background: var(--a2); }
+        .bg-b1 { background: var(--b1); }
+
+        /* Modal */
+        .modal-overlay { 
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center; 
+        }
+        .modal-content { background: white; width: 90%; max-width: 900px; max-height: 80vh; border-radius: 15px; padding: 25px; overflow-y: auto; position: relative; }
+        .close-btn { position: absolute; top: 15px; right: 20px; font-size: 2rem; cursor: pointer; color: #999; }
+        .modal-header { border-bottom: 2px solid var(--preA1); margin-bottom: 20px; padding-bottom: 10px; }
+        .modal-header h2 { color: var(--preA1); margin: 0; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>JELA STUDENT ANALYTICS</h1>
+    <div class="school-name">SK TASEK UTARA</div>
+    <p>Language Proficiency Dashboard & Student Achievement Analysis</p>
+</div>
+
+<!-- Filters Section -->
+<div class="filters-container">
+    <div class="filter-group"><label>Year</label><select id="fYear" onchange="updateDashboard()"><option value="All">All Years</option></select></div>
+    <div class="filter-group"><label>Class</label><select id="fClass" onchange="updateDashboard()"><option value="All">All Classes</option></select></div>
+    <div class="filter-group"><label>Gender</label><select id="fGender" onchange="updateDashboard()"><option value="All">All Genders</option><option value="Male">Male</option><option value="Female">Female</option></select></div>
+    <div class="filter-group"><label>Race</label><select id="fRace" onchange="updateDashboard()"><option value="All">All Races</option><option value="Malay">Malay</option><option value="Chinese">Chinese</option><option value="Indian">Indian</option></select></div>
+    <div class="filter-group"><label>Overall Grade</label><select id="fGrade" onchange="updateDashboard()"><option value="All">All Grades</option><option value="Pre-A1">Pre-A1</option><option value="A1">A1</option><option value="A2">A2</option><option value="B1">B1</option></select></div>
+</div>
+
+<!-- KPIs -->
+<div class="stats-grid">
+    <div class="stat-card"><h3>Total Students</h3><p id="sCount">0</p></div>
+    <div class="stat-card"><h3>Avg Grade</h3><p id="sAvg">N/A</p></div>
+    <div class="stat-card"><h3>Proficiency (A2+)</h3><p id="sProf">0%</p></div>
+    <div class="stat-card critical" onclick="openSupportModal()" title="Click to view student list">
+        <h3>Critical Support</h3>
+        <p id="sCrit">0</p>
+        <span class="click-hint">Click to identify students 🔍</span>
+    </div>
+</div>
+
+<!-- Dashboard Content -->
+<div class="main-grid">
+    <div class="chart-box">
+        <h2>Overall CEFR Distribution</h2>
+        <canvas id="overallChart"></canvas>
+    </div>
+    <div class="chart-box">
+        <h2>Language Skill Composition</h2>
+        <canvas id="skillsChart"></canvas>
+    </div>
+    
+    <div class="chart-box full-width">
+        <h2>Student Achievement Records</h2>
+        <div class="table-wrap">
+            <table id="dataTable">
+                <thead>
+                    <tr><th>Name</th><th>Class</th><th>Listening</th><th>Speaking</th><th>Reading</th><th>Writing</th><th>Grammar</th><th>Vocab</th><th>Overall</th></tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal -->
+<div id="supportModal" class="modal-overlay">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal()">&times;</span>
+        <div class="modal-header">
+            <h2>Critical Intervention List (Pre-A1)</h2>
+            <p>Students listed below require urgent foundational English support.</p>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Student Name</th><th>Gender</th><th>Class</th><th>Key Weakness</th><th>Quick Summary</th></tr>
+                </thead>
+                <tbody id="modalTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+// [Data and Logic remains exactly as previously provided to ensure consistency]
+const data = [
+    {n:"Adam bin Zulkifli",g:"Male",r:"Malay",c:"4 Cemerlang",y:4,li:"A1",sp:"Pre-A1",re:"A1",wr:"A1",gr:"Pre-A1",vo:"A1",ov:"A1"},
+    {n:"Mei Ling Tan",g:"Female",r:"Chinese",c:"4 Gemilang",y:4,li:"A1",sp:"A1",re:"A2",wr:"A1",gr:"A1",vo:"A2",ov:"A1"},
+    {n:"Kavitha A/P Muthu",g:"Female",r:"Indian",c:"4 Terbilang",y:4,li:"A1",sp:"A2",re:"A1",wr:"A1",gr:"A1",vo:"A1",ov:"A1"},
+    {n:"Nurul Izzah binti Ahmad",g:"Female",r:"Malay",c:"4 Cemerlang",y:4,li:"Pre-A1",sp:"Pre-A1",re:"A1",wr:"Pre-A1",gr:"Pre-A1",vo:"Pre-A1",ov:"Pre-A1"},
+    {n:"Chong Wei Keong",g:"Male",r:"Chinese",c:"4 Gemilang",y:4,li:"A2",sp:"A1",re:"A2",wr:"A2",gr:"A1",vo:"A2",ov:"A2"},
+    {n:"Suresh A/L Ravi",g:"Male",r:"Indian",c:"4 Terbilang",y:4,li:"A1",sp:"A1",re:"Pre-A1",wr:"A1",gr:"Pre-A1",vo:"A1",ov:"A1"},
+    {n:"Haziq bin Ismail",g:"Male",r:"Malay",c:"5 Cemerlang",y:5,li:"A2",sp:"A2",re:"A2",wr:"A1",gr:"A2",vo:"A2",ov:"A2"},
+    {n:"Lee Jia Yi",g:"Female",r:"Chinese",c:"5 Gemilang",y:5,li:"A2",sp:"B1",re:"A2",wr:"A2",gr:"A2",vo:"B1",ov:"A2"},
+    {n:"Priya A/P Gopal",g:"Female",r:"Indian",c:"5 Terbilang",y:5,li:"A1",sp:"A1",re:"A1",wr:"A2",gr:"A1",vo:"A1",ov:"A1"},
+    {n:"Siti Sarah binti Osman",g:"Female",r:"Malay",c:"5 Cemerlang",y:5,li:"A1",sp:"A1",re:"A1",wr:"A1",gr:"A1",vo:"A1",ov:"A1"},
+    {n:"Lim Ah Meng",g:"Male",r:"Chinese",c:"5 Gemilang",y:5,li:"Pre-A1",sp:"Pre-A1",re:"Pre-A1",wr:"Pre-A1",gr:"Pre-A1",vo:"Pre-A1",ov:"Pre-A1"},
+    {n:"Dinesh A/L Kumar",g:"Male",r:"Indian",c:"5 Terbilang",y:5,li:"A2",sp:"A1",re:"A2",wr:"A2",gr:"A2",vo:"A2",ov:"A2"},
+    {n:"Amirul bin Rashid",g:"Male",r:"Malay",c:"6 Cemerlang",y:6,li:"A2",sp:"A2",re:"B1",wr:"A2",gr:"A2",vo:"A2",ov:"A2"},
+    {n:"Tan Siew Lan",g:"Female",r:"Chinese",c:"6 Gemilang",y:6,li:"B1",sp:"B1",re:"B1",wr:"A2",gr:"B1",vo:"B1",ov:"B1"},
+    {n:"Nisha A/P Balan",g:"Female",r:"Indian",c:"6 Terbilang",y:6,li:"A2",sp:"A2",re:"A2",wr:"A2",gr:"A2",vo:"A2",ov:"A2"},
+    {n:"Faris bin Abdullah",g:"Male",r:"Malay",c:"6 Cemerlang",y:6,li:"A1",sp:"A1",re:"A2",wr:"A1",gr:"A1",vo:"A2",ov:"A1"},
+    {n:"Ng Wei Jie",g:"Male",r:"Chinese",c:"6 Gemilang",y:6,li:"A2",sp:"B1",re:"B1",wr:"A2",gr:"B1",vo:"B1",ov:"B1"},
+    {n:"Rajesh A/L Subramaniam",g:"Male",r:"Indian",c:"6 Terbilang",y:6,li:"A1",sp:"A1",re:"A1",wr:"Pre-A1",gr:"A1",vo:"Pre-A1",ov:"A1"},
+    {n:"Aishah binti Yusof",g:"Female",r:"Malay",c:"4 Cemerlang",y:4,li:"A1",sp:"A2",re:"A1",wr:"A1",gr:"A1",vo:"A1",ov:"A1"},
+    {n:"Wong Kai Xin",g:"Female",r:"Chinese",c:"4 Gemilang",y:4,li:"Pre-A1",sp:"A1",re:"A1",wr:"Pre-A1",gr:"Pre-A1",vo:"A1",ov:"Pre-A1"},
+    {n:"Viknesh A/L Selvam",g:"Male",r:"Indian",c:"5 Cemerlang",y:5,li:"B1",sp:"A2",re:"A2",wr:"A2",gr:"A2",vo:"A2",ov:"A2"},
+    {n:"Muhammad Afiq bin Rosli",g:"Male",r:"Malay",c:"5 Gemilang",y:5,li:"Pre-A1",sp:"Pre-A1",re:"Pre-A1",wr:"Pre-A1",gr:"Pre-A1",vo:"Pre-A1",ov:"Pre-A1"},
+    {n:"Teoh Yi Ling",g:"Female",r:"Chinese",c:"5 Terbilang",y:5,li:"A2",sp:"A2",re:"A2",wr:"A2",gr:"A2",vo:"A2",ov:"A2"},
+    {n:"Thivya A/P Maniam",g:"Female",r:"Indian",c:"4 Terbilang",y:4,li:"A1",sp:"A1",re:"A2",wr:"A1",gr:"A1",vo:"A1",ov:"A1"},
+    {n:"Puteri binti Azlan",g:"Female",r:"Malay",c:"6 Cemerlang",y:6,li:"B1",sp:"A2",re:"B1",wr:"B1",gr:"A2",vo:"B1",ov:"B1"},
+    {n:"Chan Wei Hong",g:"Male",r:"Chinese",c:"6 Gemilang",y:6,li:"A1",sp:"A1",re:"A1",wr:"A1",gr:"Pre-A1",vo:"A1",ov:"A1"},
+    {n:"Saravanan A/L Muniandy",g:"Male",r:"Indian",c:"6 Terbilang",y:6,li:"A2",sp:"A2",re:"B1",wr:"A2",gr:"A2",vo:"B1",ov:"A2"},
+    {n:"Khairul bin Nordin",g:"Male",r:"Malay",c:"4 Cemerlang",y:4,li:"A2",sp:"A1",re:"A2",wr:"A1",gr:"A1",vo:"A2",ov:"A2"},
+    {n:"Liew Xin Yi",g:"Female",r:"Chinese",c:"4 Gemilang",y:4,li:"A1",sp:"A1",re:"A1",wr:"A1",gr:"A1",vo:"A1",ov:"A1"},
+    {n:"Menaga A/P Chandran",g:"Female",r:"Indian",c:"5 Cemerlang",y:5,li:"Pre-A1",sp:"Pre-A1",re:"A1",wr:"Pre-A1",gr:"Pre-A1",vo:"Pre-A1",ov:"Pre-A1"},
+    {n:"Zulaikha binti Razak",g:"Female",r:"Malay",c:"5 Gemilang",y:5,li:"A1",sp:"A1",re:"A2",wr:"A1",gr:"A1",vo:"A2",ov:"A1"},
+    {n:"Koh Jun Hao",g:"Male",r:"Chinese",c:"5 Terbilang",y:5,li:"A2",sp:"A2",re:"B1",wr:"A2",gr:"A2",vo:"B1",ov:"A2"},
+    {n:"Ruben A/L Ananth",g:"Male",r:"Indian",c:"5 Cemerlang",y:5,li:"A1",sp:"Pre-A1",re:"A1",wr:"A1",gr:"Pre-A1",vo:"A1",ov:"A1"},
+    {n:"Naufal bin Zamri",g:"Male",r:"Malay",c:"4 Terbilang",y:4,li:"Pre-A1",sp:"Pre-A1",re:"Pre-A1",wr:"Pre-A1",gr:"Pre-A1",vo:"Pre-A1",ov:"Pre-A1"},
+    {n:"Yap Pei Wen",g:"Female",r:"Chinese",c:"4 Cemerlang",y:4,li:"A1",sp:"A1",re:"A1",wr:"A1",gr:"A1",vo:"A1",ov:"A1"},
+    {n:"Yashwini A/P Devaraj",g:"Female",r:"Indian",c:"4 Gemilang",y:4,li:"A2",sp:"A2",re:"A2",wr:"A1",gr:"A1",vo:"A2",ov:"A2"},
+    {n:"Batrisya binti Kamal",g:"Female",r:"Malay",c:"6 Cemerlang",y:6,li:"A2",sp:"B1",re:"B1",wr:"B1",gr:"A2",vo:"B1",ov:"B1"},
+    {n:"Tan Zi Wei",g:"Male",r:"Chinese",c:"6 Gemilang",y:6,li:"A1",sp:"A1",re:"A1",wr:"A1",gr:"Pre-A1",vo:"A1",ov:"A1"},
+    {n:"Kesavan A/L Muthusamy",g:"Male",r:"Indian",c:"6 Terbilang",y:6,li:"A2",sp:"A2",re:"A2",wr:"A2",gr:"A2",vo:"A2",ov:"A2"},
+    {n:"Izzat bin Fauzi",g:"Male",r:"Malay",c:"5 Cemerlang",y:5,li:"B1",sp:"B1",re:"A2",wr:"A2",gr:"A2",vo:"B1",ov:"A2"},
+    {n:"Lim Kah Seng",g:"Male",r:"Chinese",c:"5 Gemilang",y:5,li:"A1",sp:"A1",re:"A2",wr:"A1",gr:"A1",vo:"A1",ov:"A1"},
+    {n:"Sanjana A/P Pillai",g:"Female",r:"Indian",c:"5 Terbilang",y:5,li:"Pre-A1",sp:"A1",re:"A1",wr:"Pre-A1",gr:"Pre-A1",vo:"A1",ov:"Pre-A1"},
+    {n:"Safiyyah binti Omar",g:"Female",r:"Malay",c:"4 Cemerlang",y:4,li:"A1",sp:"A1",re:"A1",wr:"A1",gr:"A1",vo:"A1",ov:"A1"},
+    {n:"Ong Li Ying",g:"Female",r:"Chinese",c:"4 Gemilang",y:4,li:"A2",sp:"A1",re:"A2",wr:"A1",gr:"A1",vo:"A2",ov:"A2"},
+    {n:"Mogan A/L Arumugam",g:"Male",r:"Indian",c:"4 Terbilang",y:4,li:"Pre-A1",sp:"Pre-A1",re:"Pre-A1",wr:"Pre-A1",gr:"Pre-A1",vo:"Pre-A1",ov:"Pre-A1"},
+    {n:"Danish bin Harun",g:"Male",r:"Malay",c:"6 Cemerlang",y:6,li:"B1",sp:"B1",re:"B1",wr:"B1",gr:"B1",vo:"B1",ov:"B1"},
+    {n:"Chee Ming Han",g:"Male",r:"Chinese",c:"6 Gemilang",y:6,li:"A2",sp:"A2",re:"A1",wr:"A2",gr:"A2",vo:"A1",ov:"A2"},
+    {n:"Divya A/P Raju",g:"Female",r:"Indian",c:"6 Terbilang",y:6,li:"A1",sp:"A1",re:"A1",wr:"A1",gr:"A1",vo:"A1",ov:"A1"},
+    {n:"Damia binti Hisham",g:"Female",r:"Malay",c:"5 Cemerlang",y:5,li:"A2",sp:"A2",re:"A2",wr:"A2",gr:"A2",vo:"A2",ov:"A2"},
+    {n:"Harvin A/L Ganesan",g:"Male",r:"Indian",c:"5 Gemilang",y:5,li:"A1",sp:"A2",re:"A1",wr:"A1",gr:"A1",vo:"A2",ov:"A1"}
+];
+
+let ovChart, skChart, currentFilteredData = [];
+
+function initFilters() {
+    const years = [...new Set(data.map(d => d.y))].sort();
+    const classes = [...new Set(data.map(d => d.c))].sort();
+    years.forEach(y => document.getElementById('fYear').innerHTML += `<option value="${y}">Year ${y}</option>`);
+    classes.forEach(c => document.getElementById('fClass').innerHTML += `<option value="${c}">${c}</option>`);
+}
+
+function getBadge(grade) {
+    const cls = grade.toLowerCase().replace('-', '');
+    return `<span class="badge bg-${cls}">${grade}</span>`;
+}
+
+function updateDashboard() {
+    const fY = document.getElementById('fYear').value;
+    const fC = document.getElementById('fClass').value;
+    const fG = document.getElementById('fGender').value;
+    const fR = document.getElementById('fRace').value;
+    const fGr = document.getElementById('fGrade').value;
+
+    currentFilteredData = data.filter(d => 
+        (fY === 'All' || d.y.toString() === fY) &&
+        (fC === 'All' || d.c === fC) &&
+        (fG === 'All' || d.g === fG) &&
+        (fR === 'All' || d.r === fR) &&
+        (fGr === 'All' || d.ov === fGr)
+    );
+
+    document.getElementById('sCount').innerText = currentFilteredData.length;
+    const counts = { 'Pre-A1': 0, 'A1': 0, 'A2': 0, 'B1': 0 };
+    currentFilteredData.forEach(d => counts[d.ov]++);
+    
+    document.getElementById('sProf').innerText = (((counts['A2'] + counts['B1']) / (currentFilteredData.length || 1)) * 100).toFixed(1) + '%';
+    document.getElementById('sCrit').innerText = counts['Pre-A1'];
+    document.getElementById('sAvg').innerText = currentFilteredData.length ? Object.keys(counts).reduce((a, b) => counts[a] > counts[b] ? a : b) : 'N/A';
+
+    ovChart.data.datasets[0].data = [counts['Pre-A1'], counts['A1'], counts['A2'], counts['B1']];
+    ovChart.update();
+
+    const skills = ['li', 'sp', 're', 'wr', 'gr', 'vo'];
+    const levels = ['Pre-A1', 'A1', 'A2', 'B1'];
+    levels.forEach((lvl, i) => {
+        skChart.data.datasets[i].data = skills.map(s => currentFilteredData.filter(d => d[s] === lvl).length);
+    });
+    skChart.update();
+
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = '';
+    currentFilteredData.forEach(d => {
+        tbody.innerHTML += `<tr><td><b>${d.n}</b></td><td>${d.c}</td>
+            <td>${getBadge(d.li)}</td><td>${getBadge(d.sp)}</td><td>${getBadge(d.re)}</td>
+            <td>${getBadge(d.wr)}</td><td>${getBadge(d.gr)}</td><td>${getBadge(d.vo)}</td><td>${getBadge(d.ov)}</td></tr>`;
+    });
+}
+
+function openSupportModal() {
+    const supportList = currentFilteredData.filter(d => d.ov === 'Pre-A1');
+    const mBody = document.getElementById('modalTableBody');
+    mBody.innerHTML = '';
+
+    if (supportList.length === 0) {
+        mBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 20px;">No students require critical support in this filtered view.</td></tr>';
+    } else {
+        supportList.forEach(d => {
+            const skillsNames = ['Listening', 'Speaking', 'Reading', 'Writing', 'Grammar', 'Vocabulary'];
+            const vals = [d.li, d.sp, d.re, d.wr, d.gr, d.vo];
+            const weakestIdx = vals.indexOf('Pre-A1'); 
+            
+            mBody.innerHTML += `<tr>
+                <td><b>${d.n}</b></td>
+                <td>${d.g}</td>
+                <td>${d.c}</td>
+                <td style="color:var(--preA1); font-weight:bold">${weakestIdx !== -1 ? skillsNames[weakestIdx] : 'Core Skills'}</td>
+                <td>L:${d.li} | S:${d.sp} | R:${d.re} | W:${d.wr}</td>
+            </tr>`;
+        });
+    }
+    document.getElementById('supportModal').style.display = 'flex';
+}
+
+function closeModal() { document.getElementById('supportModal').style.display = 'none'; }
+
+window.onclick = function(e) { if (e.target == document.getElementById('supportModal')) closeModal(); }
+
+window.onload = function() {
+    initFilters();
+    const ctx1 = document.getElementById('overallChart').getContext('2d');
+    ovChart = new Chart(ctx1, {
+        type: 'doughnut',
+        data: { labels: ['Pre-A1', 'A1', 'A2', 'B1'], datasets: [{ data: [0,0,0,0], backgroundColor: ['#e74c3c','#f1c40f','#2ecc71','#9b59b6'] }] },
+        options: { plugins: { legend: { position: 'bottom' } } }
+    });
+    const ctx2 = document.getElementById('skillsChart').getContext('2d');
+    skChart = new Chart(ctx2, {
+        type: 'bar',
+        data: {
+            labels: ['Listening', 'Speaking', 'Reading', 'Writing', 'Grammar', 'Vocabulary'],
+            datasets: [
+                { label: 'Pre-A1', data: [], backgroundColor: '#e74c3c' },
+                { label: 'A1', data: [], backgroundColor: '#f1c40f' },
+                { label: 'A2', data: [], backgroundColor: '#2ecc71' },
+                { label: 'B1', data: [], backgroundColor: '#9b59b6' }
+            ]
+        },
+        options: { scales: { x: { stacked: true }, y: { stacked: true } }, plugins: { legend: { position: 'bottom' } } }
+    });
+    updateDashboard();
+};
+</script>
+</body>
+</html>
